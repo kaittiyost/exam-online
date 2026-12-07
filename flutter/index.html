@@ -9,7 +9,6 @@
 <title>Online Exam System</title>
 <style>
 :root {
-  /* Palette inspired by reference design */
   --bg-page: #f0f0ee;
   --bg-card: #ffffff;
   --bg-subtle: #f7f7f5;
@@ -187,6 +186,58 @@ label {
   font-weight: 700;
   color: var(--ink-dark);
   margin-bottom: 8px;
+}
+
+/* Student Info Form */
+.student-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink-dark);
+  background: var(--bg-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--brand-sky-dark);
+  box-shadow: 0 0 0 3px var(--brand-sky-tint);
+}
+
+.fixed-exam-info {
+  background: var(--brand-sky-tint);
+  border: 1.5px solid var(--brand-sky);
+  border-radius: var(--radius-sm);
+  padding: 13px 16px;
+  font-size: 14px;
+  color: var(--ink-dark);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fixed-exam-info strong {
+  color: var(--brand-sky-dark);
+  font-size: 15px;
+}
+
+.fixed-exam-info span {
+  color: var(--ink-muted);
+  font-size: 13px;
 }
 
 /* Avatar Selector Grid */
@@ -1076,6 +1127,7 @@ pre {
   .avatar-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .student-form-grid,
   .mode-grid {
     grid-template-columns: 1fr;
   }
@@ -1116,7 +1168,8 @@ document.addEventListener("keydown", event => {
 /* ==========================================================================
    CONFIG: ตั้งค่าชุดข้อสอบ ไฟล์ และเกณฑ์คะแนน
    ========================================================================== */
-const examTitle       = "ข้อสอบการพัฒนาแอปพบิเคชั่นด้วยฟลัตเตอร์";
+const startScreenMode = "student-info"; // "avatar" (เลือกตัวละครรูปแบบเดิม) | "student-info" (กรอกชื่อ สกุล ห้อง เลขที่ · 100 ข้อ · ตรวจหลังส่งครบทุกข้อ)
+const examTitle       = "ข้อสอบการพัฒนาแอปพลิเคชั่นด้วยฟลัตเตอร์";
 const exam            = "react_native_questions.js";
 const examMode        = "single"; // "single" | "qualification-practical"
 const percentPass     = 90;
@@ -1124,7 +1177,7 @@ const examPractice1   = "Exam1View.png";
 const examPractice2   = "Exam2View.png";
 const assetsFile      = "pic.zip";
 const QUESTION_COUNTS = [20, 50, 100];
-const defaultCount    = 50;
+const defaultCount    = startScreenMode === "student-info" ? 100 : 50;
 
 /* ==========================================================================
    AVATARS: ตัวละคร 4 แบบให้ผู้เข้าสอบเลือก
@@ -1257,7 +1310,6 @@ const sh = a => {
 const L = "ก ข ค ง จ".split(" ");
 const $ = document.getElementById("app");
 
-// เสียงตอบถูก/ผิด สร้างด้วย Web Audio API ไม่ต้องใช้ไฟล์เสียงภายนอก
 let audioContext = null;
 function playAnswerSound(isCorrect) {
   try {
@@ -1288,7 +1340,55 @@ document.addEventListener("fullscreenchange", () => {
   const b = document.getElementById("fullscreen-toggle");
   if (b) b.textContent = document.fullscreenElement ? "⤢ ออกจากเต็มหน้าจอ" : "⛶ เต็มหน้าจอ";
 });
-let S = { avatar: AVATARS[0], qs: [], i: 0, set: null, checkMode: "submit", questionCount: defaultCount };
+
+let S = {
+  avatar: AVATARS[0],
+  student: { firstName: "", lastName: "", room: "", number: "" },
+  qs: [],
+  i: 0,
+  set: null,
+  checkMode: "submit",
+  questionCount: defaultCount
+};
+
+function isStudentInfoMode() {
+  return startScreenMode === "student-info";
+}
+
+function getExamineeInfo() {
+  if (isStudentInfoMode()) {
+    const fullName = `${S.student.firstName.trim()} ${S.student.lastName.trim()}`.trim();
+    const subInfo = `ห้อง ${S.student.room.trim()} · เลขที่ ${S.student.number.trim()}`;
+    return {
+      primary: fullName,
+      secondary: subInfo,
+      fullText: `${fullName} (${subInfo})`,
+      labelTitle: "ชื่อ-สกุลผู้เข้าสอบ",
+      avatarSvg: `<svg viewBox="0 0 64 64" width="100%" height="100%">
+        <circle cx="32" cy="32" r="32" fill="#5bc0eb"/>
+        <path d="M18 48c0-8 6-13 14-13s14 5 14 13v8H18v-8z" fill="#ffffff"/>
+        <circle cx="32" cy="25" r="10" fill="#ffe0bd"/>
+        <path d="M22 22c0-6 4.5-10 10-10s10 4 10 10v2H22v-2z" fill="#22252a"/>
+      </svg>`
+    };
+  }
+  return {
+    primary: S.avatar.name,
+    secondary: S.avatar.role,
+    fullText: `${S.avatar.name} (${S.avatar.role})`,
+    labelTitle: "ตัวละครผู้เข้าสอบ",
+    avatarSvg: S.avatar.svg
+  };
+}
+
+function isStudentFormValid() {
+  return Boolean(
+    S.student.firstName.trim() &&
+    S.student.lastName.trim() &&
+    S.student.room.trim() &&
+    S.student.number.trim()
+  );
+}
 
 function getLeadText() {
   const actualCount = Math.min(S.questionCount, Q.length);
@@ -1300,11 +1400,94 @@ function start() {
   document.getElementById("nav-mode-badge").textContent = "ระบบสอบออนไลน์";
   document.title = examTitle;
 
+  if (isStudentInfoMode()) {
+    S.questionCount = 100;
+    S.checkMode = "submit";
+  }
+
   const countLabels = {
     20: "ชุดสั้น (ทบทวนไว)",
     50: "ชุดมาตรฐาน",
     100: "ชุดจัดเต็ม"
   };
+
+  const formContentHtml = isStudentInfoMode() ? `
+    <div class="f">
+      <label>ข้อมูลผู้เข้าสอบ</label>
+      <div class="student-form-grid">
+        <div class="form-group">
+          <label for="std-fname" style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">ชื่อ *</label>
+          <input type="text" id="std-fname" class="form-input" placeholder="ระบุชื่อจริง" value="${esc(S.student.firstName)}" autocomplete="given-name">
+        </div>
+        <div class="form-group">
+          <label for="std-lname" style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">นามสกุล *</label>
+          <input type="text" id="std-lname" class="form-input" placeholder="ระบุนามสกุล" value="${esc(S.student.lastName)}" autocomplete="family-name">
+        </div>
+        <div class="form-group">
+          <label for="std-room" style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">ห้อง *</label>
+          <input type="text" id="std-room" class="form-input" placeholder="เช่น ม.6/1 หรือ ปวช.3/2" value="${esc(S.student.room)}">
+        </div>
+        <div class="form-group">
+          <label for="std-number" style="font-size:13px; color:var(--ink-muted); margin-bottom:4px;">เลขที่ *</label>
+          <input type="text" id="std-number" class="form-input" placeholder="เช่น 15" value="${esc(S.student.number)}">
+        </div>
+      </div>
+    </div>
+    <div class="f">
+      <label>รูปแบบการสอบ</label>
+      <div class="fixed-exam-info">
+        <strong>ข้อสอบชุดมาตรฐาน 100 ข้อ · ตรวจหลังตอบเสร็จทุกข้อ</strong>
+        <span>${Q.length < 100 ? `คลังข้อสอบมี ${Q.length} ข้อ · ` : ""}ทำข้อสอบจนครบและแก้ไขคำตอบได้ ก่อนกดส่งเพื่อสรุปคะแนน</span>
+      </div>
+    </div>
+  ` : `
+    <div class="f">
+      <label>เลือกตัวละคร (Avatar) ของคุณ</label>
+      <div class="avatar-grid" role="radiogroup" aria-label="เลือกตัวละคร">
+        ${AVATARS.map(av => {
+          const isSelected = S.avatar && S.avatar.id === av.id;
+          return `
+          <button type="button" class="avatar-card ${isSelected ? "active" : ""}" data-avatar-id="${av.id}" aria-pressed="${isSelected}">
+            <span class="avatar-check">✓</span>
+            <div class="avatar-img" style="background:${av.bg}">${av.svg}</div>
+            <div class="avatar-name">${esc(av.name)}</div>
+            <div class="avatar-role">${esc(av.role)}</div>
+          </button>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <div class="f">
+      <label>จำนวนข้อสอบที่ต้องการทำ</label>
+      <div class="count-grid" role="radiogroup" aria-label="เลือกจำนวนข้อสอบ">
+        ${QUESTION_COUNTS.map(cnt => {
+          const isActive = S.questionCount === cnt;
+          const capped = cnt > Q.length ? ` (คลังมี ${Q.length} ข้อ)` : "";
+          return `
+          <button type="button" class="count-card ${isActive ? "active" : ""}" data-count="${cnt}" aria-pressed="${isActive}">
+            <div class="count-num">${cnt} ข้อ</div>
+            <div class="count-desc">${countLabels[cnt] || ""}${capped}</div>
+          </button>`;
+        }).join("")}
+      </div>
+    </div>
+
+    <div class="f">
+      <label>รูปแบบการตรวจคำตอบ</label>
+      <div class="mode-grid" role="radiogroup" aria-label="เลือกรูปแบบการตรวจคำตอบ">
+        <button type="button" class="mode-card ${S.checkMode === "submit" ? "active" : ""}" data-mode="submit" aria-pressed="${S.checkMode === "submit"}">
+          <div class="mode-card-title"><span class="mode-radio"></span>ตรวจหลังส่งครบทุกข้อ</div>
+          <div class="mode-card-desc">ทำข้อสอบจนครบและแก้ไขคำตอบได้ ก่อนกดส่งเพื่อสรุปคะแนน</div>
+        </button>
+        <button type="button" class="mode-card ${S.checkMode === "instant" ? "active" : ""}" data-mode="instant" aria-pressed="${S.checkMode === "instant"}">
+          <div class="mode-card-title"><span class="mode-radio"></span>ตรวจทันทีหลังตอบ</div>
+          <div class="mode-card-desc">รู้ผลถูก-ผิดและเฉลยทันทีที่เลือกคำตอบในแต่ละข้อ</div>
+        </button>
+      </div>
+    </div>
+  `;
+
+  const canStart = isStudentInfoMode() ? isStudentFormValid() : Boolean(S.avatar);
 
   $.innerHTML = `
   <div class="start-wrap">
@@ -1312,97 +1495,76 @@ function start() {
     <h1>${esc(examTitle)}</h1>
     <p class="lead" id="lead-summary">${getLeadText()}</p>
     <div class="card card-accent-top">
-      <div class="f">
-        <label>เลือกตัวละคร (Avatar) ของคุณ</label>
-        <div class="avatar-grid" role="radiogroup" aria-label="เลือกตัวละคร">
-          ${AVATARS.map(av => {
-            const isSelected = S.avatar && S.avatar.id === av.id;
-            return `
-            <button type="button" class="avatar-card ${isSelected ? "active" : ""}" data-avatar-id="${av.id}" aria-pressed="${isSelected}">
-              <span class="avatar-check">✓</span>
-              <div class="avatar-img" style="background:${av.bg}">${av.svg}</div>
-              <div class="avatar-name">${esc(av.name)}</div>
-              <div class="avatar-role">${esc(av.role)}</div>
-            </button>`;
-          }).join("")}
-        </div>
-      </div>
-
-      <div class="f">
-        <label>จำนวนข้อสอบที่ต้องการทำ</label>
-        <div class="count-grid" role="radiogroup" aria-label="เลือกจำนวนข้อสอบ">
-          ${QUESTION_COUNTS.map(cnt => {
-            const isActive = S.questionCount === cnt;
-            const capped = cnt > Q.length ? ` (คลังมี ${Q.length} ข้อ)` : "";
-            return `
-            <button type="button" class="count-card ${isActive ? "active" : ""}" data-count="${cnt}" aria-pressed="${isActive}">
-              <div class="count-num">${cnt} ข้อ</div>
-              <div class="count-desc">${countLabels[cnt] || ""}${capped}</div>
-            </button>`;
-          }).join("")}
-        </div>
-      </div>
-
-      <div class="f">
-        <label>รูปแบบการตรวจคำตอบ</label>
-        <div class="mode-grid" role="radiogroup" aria-label="เลือกรูปแบบการตรวจคำตอบ">
-          <button type="button" class="mode-card ${S.checkMode === "submit" ? "active" : ""}" data-mode="submit" aria-pressed="${S.checkMode === "submit"}">
-            <div class="mode-card-title"><span class="mode-radio"></span>ตรวจหลังส่งครบทุกข้อ</div>
-            <div class="mode-card-desc">ทำข้อสอบจนครบและแก้ไขคำตอบได้ ก่อนกดส่งเพื่อสรุปคะแนน</div>
-          </button>
-          <button type="button" class="mode-card ${S.checkMode === "instant" ? "active" : ""}" data-mode="instant" aria-pressed="${S.checkMode === "instant"}">
-            <div class="mode-card-title"><span class="mode-radio"></span>ตรวจทันทีหลังตอบ</div>
-            <div class="mode-card-desc">รู้ผลถูก-ผิดและเฉลยทันทีที่เลือกคำตอบในแต่ละข้อ</div>
-          </button>
-        </div>
-      </div>
-
-      <button class="btn" id="go" ${S.avatar ? "" : "disabled"}>เริ่มทำข้อสอบ</button>
+      ${formContentHtml}
+      <button class="btn" id="go" ${canStart ? "" : "disabled"}>เริ่มทำข้อสอบ</button>
     </div>
     <p class="fine">สลับตัวเลือกและสุ่มโจทย์ใหม่ทุกครั้ง · รองรับการใช้งานบนมือถือ แท็บเล็ต และคอมพิวเตอร์</p>
   </div>`;
 
-  $.querySelectorAll(".avatar-card").forEach(btn => {
-    btn.onclick = () => {
-      const selected = AVATARS.find(a => a.id === btn.dataset.avatarId);
-      if (selected) {
-        S.avatar = selected;
-        $.querySelectorAll(".avatar-card").forEach(c => {
-          const active = c.dataset.avatarId === S.avatar.id;
-          c.classList.toggle("active", active);
-          c.setAttribute("aria-pressed", String(active));
+  const goBtn = document.getElementById("go");
+
+  if (isStudentInfoMode()) {
+    const bindInput = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        S.student[key] = el.value;
+        goBtn.disabled = !isStudentFormValid();
+      });
+    };
+    bindInput("std-fname", "firstName");
+    bindInput("std-lname", "lastName");
+    bindInput("std-room", "room");
+    bindInput("std-number", "number");
+  } else {
+    $.querySelectorAll(".avatar-card").forEach(btn => {
+      btn.onclick = () => {
+        const selected = AVATARS.find(a => a.id === btn.dataset.avatarId);
+        if (selected) {
+          S.avatar = selected;
+          $.querySelectorAll(".avatar-card").forEach(c => {
+            const active = c.dataset.avatarId === S.avatar.id;
+            c.classList.toggle("active", active);
+            c.setAttribute("aria-pressed", String(active));
+          });
+          goBtn.disabled = false;
+        }
+      };
+    });
+
+    $.querySelectorAll(".count-card").forEach(btn => {
+      btn.onclick = () => {
+        S.questionCount = Number(btn.dataset.count);
+        $.querySelectorAll(".count-card").forEach(c => {
+          const isActive = Number(c.dataset.count) === S.questionCount;
+          c.classList.toggle("active", isActive);
+          c.setAttribute("aria-pressed", String(isActive));
         });
-        document.getElementById("go").disabled = false;
-      }
-    };
-  });
+        const leadEl = document.getElementById("lead-summary");
+        if (leadEl) leadEl.textContent = getLeadText();
+      };
+    });
 
-  $.querySelectorAll(".count-card").forEach(btn => {
-    btn.onclick = () => {
-      S.questionCount = Number(btn.dataset.count);
-      $.querySelectorAll(".count-card").forEach(c => {
-        const isActive = Number(c.dataset.count) === S.questionCount;
-        c.classList.toggle("active", isActive);
-        c.setAttribute("aria-pressed", String(isActive));
-      });
-      const leadEl = document.getElementById("lead-summary");
-      if (leadEl) leadEl.textContent = getLeadText();
-    };
-  });
+    $.querySelectorAll(".mode-card").forEach(btn => {
+      btn.onclick = () => {
+        S.checkMode = btn.dataset.mode;
+        $.querySelectorAll(".mode-card").forEach(c => {
+          const isActive = c.dataset.mode === S.checkMode;
+          c.classList.toggle("active", isActive);
+          c.setAttribute("aria-pressed", String(isActive));
+        });
+      };
+    });
+  }
 
-  $.querySelectorAll(".mode-card").forEach(btn => {
-    btn.onclick = () => {
-      S.checkMode = btn.dataset.mode;
-      $.querySelectorAll(".mode-card").forEach(c => {
-        const isActive = c.dataset.mode === S.checkMode;
-        c.classList.toggle("active", isActive);
-        c.setAttribute("aria-pressed", String(isActive));
-      });
-    };
-  });
-
-  document.getElementById("go").onclick = () => {
-    if (!S.avatar) S.avatar = AVATARS[0];
+  goBtn.onclick = () => {
+    if (isStudentInfoMode()) {
+      if (!isStudentFormValid()) return;
+      S.questionCount = 100;
+      S.checkMode = "submit";
+    } else if (!S.avatar) {
+      S.avatar = AVATARS[0];
+    }
     begin();
   };
 }
@@ -1448,6 +1610,7 @@ function quiz() {
   const tag = { f: "เติมโค้ด", b: "จับจุดผิด", m: "ทฤษฎี" }[q.t] || "คำถาม";
   const answeredCount = S.qs.filter(question => question.s >= 0).length;
   const correctCount = S.qs.filter(question => question.s >= 0 && question.s === question.a).length;
+  const examinee = getExamineeInfo();
 
   const submitText = answeredCount < n
     ? `ส่งข้อสอบ (${answeredCount}/${n})`
@@ -1511,8 +1674,8 @@ function quiz() {
     <div class="exam-topbar">
       <div class="meta">
         <span class="user-badge">
-          <span class="user-badge-avatar">${S.avatar.svg}</span>
-          <span>${esc(S.avatar.name)} <small style="color:var(--ink-muted); font-weight:500;">(${esc(S.avatar.role)})</small></span>
+          <span class="user-badge-avatar">${examinee.avatarSvg}</span>
+          <span>${esc(examinee.primary)} <small style="color:var(--ink-muted); font-weight:500;">(${esc(examinee.secondary)})</small></span>
         </span>
         <span class="tag-pill">${tag}</span>
       </div>
@@ -1610,16 +1773,18 @@ async function result() {
   const modeLabel = S.checkMode === "instant" ? "ตรวจทันทีหลังตอบ" : "ตรวจหลังส่งครบทุกข้อ";
   const resultRecordedAt = new Date().toLocaleString("th-TH", { dateStyle: "long", timeStyle: "short" });
   const reportButton = '<button class="btn btn-mint" id="btn-dl-report">พิมพ์รายงานผลการสอบ (PDF)</button>';
+  const examinee = getExamineeInfo();
 
   $.innerHTML = `<div class="tile ${pass ? "" : "failed"}">
-    <div class="result-avatar">${S.avatar.svg}</div>
-    <span class="pill">${esc(S.avatar.name)} · ${esc(S.avatar.role)}</span>
+    <div class="result-avatar">${examinee.avatarSvg}</div>
+    <span class="pill">${esc(examinee.primary)} · ${esc(examinee.secondary)}</span>
     <div class="big">${n} / ${tot}</div>
     <h1 style="margin-bottom: 6px;">${resultTitle}</h1>
     <p style="color: var(--ink-muted); margin-top: 0;">${scoreDescription}: ${pct}% · เกณฑ์ขั้นต่ำ ${percentPass}%</p>
     <section class="result-summary" aria-label="สรุปผลการสอบ">
       <h2>รายละเอียดผลการสอบ</h2>
-      <p><span>ตัวละครผู้เข้าสอบ</span><span>${esc(S.avatar.name)}</span></p>
+      <p><span>${examinee.labelTitle}</span><span>${esc(examinee.primary)}</span></p>
+      ${isStudentInfoMode() ? `<p><span>ชั้น / ห้อง / เลขที่</span><span>${esc(examinee.secondary)}</span></p>` : ""}
       <p><span>คะแนนที่ได้</span><span>${n} / ${tot} ข้อ (${pct}%)</span></p>
       <p><span>เกณฑ์ผ่าน</span><span>${percentPass}% (${Math.ceil(tot * percentPass / 100)} ข้อ)</span></p>
       <p><span>รูปแบบการตรวจ</span><span>${modeLabel}</span></p>
@@ -1744,7 +1909,7 @@ async function result() {
         <div style="font-size: 15px; font-weight: 700; color: ${pass ? "#3eb489" : "#e85d56"}; margin-top: 6px">สถานะ: ${pass ? "ผ่านเกณฑ์ (Passed)" : "ไม่ผ่านเกณฑ์ (Not passed)"}</div>
       </div>
       <table class="table-box">
-        <tr><td class="label">ตัวละครผู้เข้าสอบ</td><td><b>${esc(S.avatar.name)} (${esc(S.avatar.role)})</b></td></tr>
+        <tr><td class="label">${examinee.labelTitle}</td><td><b>${esc(examinee.fullText)}</b></td></tr>
         ${hasPracticalExam && pass ? `<tr><td class="label">ชุดข้อสอบปฏิบัติที่ได้รับ</td><td><b style="color: #3da5d9; font-size: 16px">${esc(S.set)}</b></td></tr>` : ""}
         <tr><td class="label">วิชา / ชุดข้อสอบ</td><td>${esc(examTitle)}</td></tr>
         <tr><td class="label">รูปแบบการตรวจ</td><td>${modeLabel}</td></tr>
